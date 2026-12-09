@@ -17,10 +17,14 @@ const handler = async (request: NextApiRequest, response: NextApiResponse) => {
     response.status(400).json({ Error: "Missing data" });
   } else {
     try {
+      const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
       const r = await fetch(`${BASE_ROUTE}${uri}`, {
         method: method,
         headers: {
           Authorization: `${auth}`,
+          ...(bypassSecret
+            ? { "x-vercel-protection-bypass": bypassSecret }
+            : {}),
         },
       });
 

@@ -58,9 +58,13 @@ async function refreshAccessToken(token) {
           refresh_token: refreshtoken,
         });
 
+      const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
       const response = await fetch(url, {
         headers: {
           Authorization: `Basic ${b2a(authvalue)}`,
+          ...(bypassSecret
+            ? { "x-vercel-protection-bypass": bypassSecret }
+            : {}),
         },
         method: "POST",
       });
@@ -94,6 +98,18 @@ async function refreshAccessToken(token) {
 const everythingScope =
   "identity mysubreddits read edit vote submit report save subscribe history"; //Check Reddit API Documentation for more. The identity scope is required.
 
+const protectionBypassQuery = process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+  ? `x-vercel-protection-bypass=${process.env.VERCEL_AUTOMATION_BYPASS_SECRET}`
+  : "";
+
+const everythingAccessTokenUrl = protectionBypassQuery
+  ? `https://www.everything.gripe/api/v1/access_token?${protectionBypassQuery}`
+  : "https://www.everything.gripe/api/v1/access_token";
+
+const everythingUserinfoUrl = protectionBypassQuery
+  ? `https://oauth.everything.gripe/api/v1/me?${protectionBypassQuery}`
+  : "https://oauth.everything.gripe/api/v1/me";
+
 export const authOptions: NextAuthOptions = {
   // Configure one or more authentication providers
   providers: [
@@ -104,10 +120,12 @@ export const authOptions: NextAuthOptions = {
       clientSecret: process.env.CLIENT_SECRET,
       type: "oauth",
       version: "2.0",
-      token: " https://www.everything.gripe/api/v1/access_token",
-      accessTokenUrl: " https://www.everything.gripe/api/v1/access_token",
+      // Server-side token/userinfo calls need the Vercel protection bypass.
+      // Authorization stays a normal browser redirect (SSO handles that).
+      token: everythingAccessTokenUrl,
+      accessTokenUrl: everythingAccessTokenUrl,
       authorization: `https://www.everything.gripe/api/v1/authorize?response_type=code&duration=permanent&scope=${everythingScope}`,
-      userinfo: "https://oauth.everything.gripe/api/v1/me",
+      userinfo: everythingUserinfoUrl,
       profile: (profile) => {
         return {
           id: profile.id,
