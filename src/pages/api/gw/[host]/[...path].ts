@@ -36,13 +36,13 @@ const handler = async (request: NextApiRequest, response: NextApiResponse) => {
   const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
   const auth = request.headers.authorization;
 
-  const contentType = String(request.headers["content-type"] || "");
+  const requestContentType = String(request.headers["content-type"] || "");
   let body: string | undefined;
   if (request.method && !["GET", "HEAD"].includes(request.method)) {
     if (typeof request.body === "string") {
       body = request.body;
     } else if (request.body && typeof request.body === "object") {
-      body = contentType.includes("application/x-www-form-urlencoded")
+      body = requestContentType.includes("application/x-www-form-urlencoded")
         ? new URLSearchParams(
             Object.entries(request.body as Record<string, string>).map(
               ([k, v]) => [k, v == null ? "" : String(v)]
@@ -60,22 +60,25 @@ const handler = async (request: NextApiRequest, response: NextApiResponse) => {
         ...(bypassSecret
           ? { "x-vercel-protection-bypass": bypassSecret }
           : {}),
-        ...(contentType ? { "Content-Type": contentType } : {}),
+        ...(requestContentType
+          ? { "Content-Type": requestContentType }
+          : {}),
         "user-agent": "everything-troddit-gw/0.1",
       },
       body,
     });
 
-    const contentType = upstream.headers.get("content-type") || "";
+    // Distinct name from requestContentType — SWC/minify TDZ if both are `contentType`.
+    const upstreamContentType = upstream.headers.get("content-type") || "";
     response.status(upstream.status);
-    if (contentType.includes("application/json")) {
+    if (upstreamContentType.includes("application/json")) {
       try {
         response.json(await upstream.json());
       } catch {
         response.send(await upstream.text());
       }
     } else {
-      response.setHeader("content-type", contentType || "text/plain");
+      response.setHeader("content-type", upstreamContentType || "text/plain");
       response.send(await upstream.text());
     }
   } catch (err) {
